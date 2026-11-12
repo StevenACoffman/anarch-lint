@@ -166,6 +166,7 @@ func TestWriteBalanceTemporal(t *testing.T) {
 			since: "aaaaaaaaaaaa1",
 			wants: []string{
 				"CO-CHANGE (1 pairs", "billing ↔ web", "2 commits shared", "score 0.5",
+				"SUM OF COUPLING (2;", "3 commits", "sum 2",
 				"HOTSPOTS (1;", "m/billing", "1 commit ", "complexity 3",
 			},
 		},
@@ -177,6 +178,10 @@ func TestWriteBalanceTemporal(t *testing.T) {
 			r := balance.Report{
 				Inputs:   balance.ReportInputs{Since: tc.since, Head: "bbbbbbbbbbbb2"},
 				CoChange: []balance.CoChange{{A: "billing", B: "web", Shared: 2, Score: 0.5}},
+				SumOfCoupling: []balance.SumOfCoupling{
+					{Subsystem: "billing", Commits: 3, Sum: 2},
+					{Subsystem: "web", Commits: 2, Sum: 2},
+				},
 				Hotspots: []balance.Hotspot{{Package: "m/billing", Commits: 1, Complexity: 3}},
 			}
 			var buf bytes.Buffer
@@ -214,4 +219,41 @@ func TestWriteGateRanksByReach(t *testing.T) {
 	}
 	contains(t, out, "reach: 5 packages depend on it", "reach: 1 package depends on it",
 		"loosened  thresholds.largeFuncLines raised from 40 to 80")
+}
+
+// The communities section lists the misplaced and the omnipresent packages.
+func TestWriteReportCommunities(t *testing.T) {
+	t.Parallel()
+	r := arch.Report{Communities: arch.Communities{
+		Misplaced: []arch.Misplaced{{Package: "m/b/glue", Subsystem: "b", Community: "a"}},
+		Omnipresent: []arch.Omnipresent{
+			{Package: "m/util", Role: arch.OmnipresentSupplier, Importers: 9, Imports: 0},
+		},
+	}}
+	var buf bytes.Buffer
+	if err := text.WriteReport(&buf, &r); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, buf.String(), "1 misplaced, 1 omnipresent", "m/b/glue", "couples with a",
+		"m/util", "omnipresent supplier: 9 importers, 0 imports")
+}
+
+// Each import to cut shows the package graph's propagation cost and largest
+// cycle group before and after.
+func TestWriteReportCutPayoffs(t *testing.T) {
+	t.Parallel()
+	r := arch.Report{
+		Coupling: arch.CouplingLevels{Packages: arch.Coupling{
+			PropagationCost: 0.8, MaxCycleGroup: 3,
+		}},
+		CutPayoffs: []arch.CutPayoff{
+			{From: "m/c", To: "m/a", PropagationCost: 0.5, MaxCycleGroup: 0},
+		},
+	}
+	var buf bytes.Buffer
+	if err := text.WriteReport(&buf, &r); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, buf.String(), "IMPORTS TO CUT (1;", "m/c → m/a",
+		"propagation cost 80.0% → 50.0%", "largest cycle group 3 → 0")
 }

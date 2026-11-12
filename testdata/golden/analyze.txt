@@ -60,6 +60,8 @@ COUPLING (von Zitzewitz)  types       packages   subsystems
   largest cycle group     3           0          2
   SDI                     22 (exact)  0 (exact)  11 (exact)
 
+IMPORTS TO CUT (0; what cutting each alone would pay)
+
 PACKAGES (Martin; furthest from the main sequence first)  Ca  Ce  I     A     D
   example.com/fx/billing/invoice                          1   0   0.00  0.00  1.00
   example.com/fx/gen                                      0   0   0.00  0.00  1.00
@@ -82,7 +84,7 @@ READ FIRST (Component Rank)
   example.com/fx/metrics.Counter          0.0228
   example.com/fx/roles.Customer           0.0228
 
-COMMUNITIES (4 groups of the import graph, advice; 0 misplaced)
+COMMUNITIES (4 groups of the import graph, advice; 0 misplaced, 0 omnipresent)
 
 FINDINGS (3 errors, 3 warnings)
   warning  deep-nesting  example.com/fx/metrics.Nested  metrics/metrics.go:48
@@ -137,4 +139,4 @@ JUDGEMENTS (for a human expert or an adversarial LLM; never gate)
                   evidence: forbidden-import rules: 0 declared
                   evidence hash: 7a4dc8376697760778795906160012a919378ee5ff12aa1a15c3fb9b851101a7
 
-ASSUMPTIONS: 18, listed in the JSON report (--format=json)
+ASSUMPTIONS: 19, listed in the JSON report (--format=json)

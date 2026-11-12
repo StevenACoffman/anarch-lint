@@ -23,6 +23,9 @@ type Report struct {
 	// call graph finds added as edges, when the program carries it; each
 	// monotone measure lies between the two (IMPROVEMENTS.md §10.2).
 	CouplingWithDispatch *CouplingLevels `json:"couplingWithDispatch,omitempty"`
+	// CutPayoffs say, for each import the package cut names, what cutting it
+	// alone would pay: the package graph's coupling without it.
+	CutPayoffs []CutPayoff `json:"cutPayoffs"`
 	// Cohesion lists the LCOM4 of struct types with two or more methods.
 	Cohesion []Cohesion `json:"cohesion"`
 	// Packages holds Martin's metrics for every package.
@@ -111,19 +114,19 @@ func Analyze(input *Input) Report {
 			}
 		}
 	}
+	packages := CouplingOf(g.Packages)
 	return Report{
 		Schema:   ReportSchema,
 		Inputs:   inputs,
 		Sizes:    sizes,
 		Ordering: ordering,
 		Coupling: CouplingLevels{
-			Types: CouplingOf(
-				g.Types,
-			),
-			Packages:   CouplingOf(g.Packages),
+			Types:      CouplingOf(g.Types),
+			Packages:   packages,
 			Subsystems: CouplingOf(g.Subsystems),
 		},
 		CouplingWithDispatch: dispatchCoupling(p, s.m),
+		CutPayoffs:           CutPayoffsOf(g.Packages, packages.Cuts),
 		Cohesion:             cohesion,
 		Packages:             packageMetricsOf(p, &g),
 		ComponentRank:        componentRank(g.Types),
@@ -347,6 +350,13 @@ func graphAssumptions() []Assumption {
 			"either way, each split into its connected parts. A package of a subsystem with " +
 			"other packages is misplaced when another subsystem holds more of its community " +
 			"than its own. They are advice and never gate.", "IMPROVEMENTS.md 9.3; codetospec internal/communities"},
+		{
+			"omnipresent", fmt.Sprintf("A package is omnipresent when more than %d times the "+
+				"mean number of packages import it (a supplier), or it imports more than that "+
+				"(a client), or both (central), and at least %d; a package importing nothing can "+
+				"be a supplier. It is advice and never gates.", omnipresentFactor, minOmnipresent),
+			"IMPROVEMENTS.md 11.1 (Bunch BunchEngine; arcade-agent concern.py)",
+		},
 		{"static-binding", "Dependencies are the imports and references go/types resolves in " +
 			"the build the report reads, for its platform and tags; reflection, dispatch by " +
 			"string and struct tags are not followed. The imports of files the build " +
