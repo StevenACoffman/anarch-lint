@@ -307,6 +307,7 @@
     }
   ],
   "coChange": [],
+  "sumOfCoupling": [],
   "hotspots": [],
   "coverage": [],
   "capped": [],
@@ -808,8 +809,8 @@
     },
     {
       "id": "co-change",
-      "text": "Two subsystems co-change when at least 2 commits of the range changed both; their score is shared ÷ √(commits of each). A commit changing more than 40 files is a sweep and counts toward neither pair. A pair scoring 0.5 or more with no import either way is a hidden-coupling candidate. A hotspot is commits × summed cyclomatic complexity; one above the model's history maxHotspot is a finding. The model's history window is the last commits of HEAD's first-parent line, merges' other parents included.",
-      "source": "IMPROVEMENTS.md 4.1 (gortex cochange.Mine; Tornhill's hotspots); docs/adr/0017"
+      "text": "Two subsystems co-change when at least 2 commits of the range changed both; their score is shared ÷ √(commits of each). A commit changing more than 40 files is a sweep: it counts toward each subsystem's commits, but toward no pair and no sum of coupling. A pair scoring 0.5 or more, each side changed in at least 5 commits, with no import either way is a hidden-coupling candidate. A subsystem's sum of coupling adds n − 1 for each commit that changed it and n − 1 other subsystems. A hotspot is commits × summed cyclomatic complexity; one above the model's history maxHotspot is a finding. The model's history window is the last commits of HEAD's first-parent line, merges' other parents included.",
+      "source": "IMPROVEMENTS.md 4.1 (gortex cochange.Mine; Tornhill's hotspots), 11.5 (code-maat); docs/adr/0017"
     },
     {
       "id": "hotspot-patterns",
