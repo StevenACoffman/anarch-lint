@@ -1,6 +1,6 @@
 {
   "schema": "anarch-lint.baseline.v1",
-  "modelHash": "d160a73cb7a1050d5564b7a4634e8165c9243af1a5ef22f8c9d07a55cca76b23",
+  "modelHash": "ea2683427fd552756c00cc1b60d7bd994cbb19d18a91c63c242ab6f29fb16a76",
   "findings": [],
   "metrics": [
     {

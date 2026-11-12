@@ -46,14 +46,15 @@ type Unseen struct {
 // that read no code, such as layers, are absent.
 func blindSpots() map[string][]string {
 	return map[string][]string{
-		"calls":          {unseenCgo, unseenLinkname, unseenPlugin, unseenReflection},
-		"fields":         {unseenPlugin, unseenReflection, unseenUnsafe},
-		"interfacesOnly": {unseenPlugin, unseenReflection, unseenUnsafe},
-		"unusedExports":  {unseenLinkname, unseenPlugin, unseenReflection},
-		"libraries":      {unseenCgo, unseenLinkname, unseenPlugin},
-		"fanOut":         {unseenLinkname, unseenPlugin},
-		"dependents":     {unseenLinkname, unseenPlugin},
-		"expects":        {unseenLinkname, unseenPlugin},
+		"calls":           {unseenCgo, unseenLinkname, unseenPlugin, unseenReflection},
+		"fields":          {unseenPlugin, unseenReflection, unseenUnsafe},
+		"interfacesOnly":  {unseenPlugin, unseenReflection, unseenUnsafe},
+		"unusedExports":   {unseenLinkname, unseenPlugin, unseenReflection},
+		"writeOnlyFields": {unseenPlugin, unseenReflection, unseenUnsafe},
+		"libraries":       {unseenCgo, unseenLinkname, unseenPlugin},
+		"fanOut":          {unseenLinkname, unseenPlugin},
+		"dependents":      {unseenLinkname, unseenPlugin},
+		"expects":         {unseenLinkname, unseenPlugin},
 	}
 }
 

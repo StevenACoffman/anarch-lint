@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/StevenACoffman/anarch-lint/internal/arch"
@@ -86,6 +87,38 @@ func TestLoadFacts(t *testing.T) {
 				"example.com/cx/auth.High":           false,
 				"example.com/cx/auth.DefaultPort":    false,
 				"example.com/cx/billing.DefaultPort": false,
+			},
+		},
+		// Reads and writes in a type's own methods count, and comparing two
+		// pointers reads no field.
+		"fields read and written": {
+			got: func() map[string][2]int {
+				out := map[string][2]int{}
+				for _, fr := range f.FieldRefs {
+					if strings.HasPrefix(fr.Field, "example.com/cx/state.") {
+						out[fr.Field] = [2]int{fr.Reads, fr.Writes}
+					}
+				}
+				return out
+			}(),
+			want: map[string][2]int{
+				"example.com/cx/state.Email.subject": {0, 1},
+				"example.com/cx/state.Email.sent":    {1, 1},
+				"example.com/cx/state.Conn.open":     {0, 2},
+			},
+		},
+		"package-level variables": {
+			got: func() map[string]bool {
+				out := map[string]bool{}
+				for _, v := range f.Variables {
+					out[v.ID] = v.Exported
+				}
+				return out
+			}(),
+			want: map[string]bool{
+				"example.com/cx/auth.Sessions": true,
+				"example.com/cx/billing.code":  false,
+				"example.com/cx/web.code":      false,
 			},
 		},
 		"writes to an exported variable": {
@@ -240,6 +273,30 @@ func TestLoadFactsCalls(t *testing.T) {
 	equals(t, 1, calls["time.Sleep from example.com/cx/state.Wait"])
 	equals(t, 1, calls["example.com/cx/auth.Version from example.com/cx/audit.Record"])
 	equals(t, 1, calls["(*regexp.Regexp).MatchString from example.com/cx/billing.Valid"])
+}
+
+// A struct used as a map key or compared by value has every field read,
+// those of the structs it holds too; a comparison of pointers reads none.
+func TestLoadFactsWholeValueReads(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("loads and type-checks a module; skipped with -short")
+	}
+	p, err := gopackages.Load(context.Background(), gopackages.Config{
+		Dir: "../../testdata/gx", Patterns: []string{"./fieldrefs"}, Facts: true,
+	})
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	got := map[string][2]int{}
+	for _, fr := range p.Facts.FieldRefs {
+		got[strings.TrimPrefix(fr.Field, "example.com/gx/fieldrefs.")] = [2]int{fr.Reads, fr.Writes}
+	}
+	equals(t, map[string][2]int{
+		"key.a": {1, 1}, "key.b": {1, 1},
+		"pair.x": {1, 0}, "pair.in": {1, 0}, "inner.y": {1, 0},
+		"box.v": {0, 1},
+	}, got)
 }
 
 // A use of a field counts the references that write it: a keyed literal and

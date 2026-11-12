@@ -147,6 +147,10 @@
       {"name": "no-unused-api", "packages": ["github.com/StevenACoffman/anarch-lint/internal/..."],
        "reason": "an identifier exported for no other package widens the API and the visibility metrics for nothing; unexport it (IMPROVEMENTS.md §9.2)", "qualityAttribute": "maintainability"}
     ],
+    "writeOnlyFields": [
+      {"name": "no-dead-state", "packages": ["github.com/StevenACoffman/anarch-lint/internal/..."],
+       "reason": "a field nothing reads is state that costs every reader of its type and changes nothing; delete it with its writes (IMPROVEMENTS.md §12.3)", "qualityAttribute": "maintainability"}
+    ],
     "expects": [
       {"name": "commands-dispatch-to-the-pipeline", "from": ["github.com/StevenACoffman/anarch-lint/cmd/..."], "to": ["github.com/StevenACoffman/anarch-lint/internal/pipeline"],
        "reason": "a command parses flags and dispatches; the pipeline owns the work (go-advice summary_rules principle 8)", "qualityAttribute": "maintainability"}

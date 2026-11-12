@@ -48,12 +48,10 @@ type Report struct {
 	Assumptions []arch.Assumption  `json:"assumptions"`
 }
 
-// subject is what the detectors read: the program, the model and its
-// graphs, the containers of locality, and lookups built once from the facts.
+// subject is what the detectors read: the program, the containers of
+// locality, and lookups built once from the facts.
 type subject struct {
 	p *arch.Program
-	m *arch.Model
-	g *arch.Graphs
 	c arch.Containers
 	// decl maps an object ID to its declaration, where one is known.
 	decl map[string]arch.Site
@@ -297,8 +295,6 @@ func newSubject(p *arch.Program, m *arch.Model) *subject {
 	g := arch.BuildGraphs(p, m)
 	s := &subject{
 		p:      p,
-		m:      m,
-		g:      &g,
 		c:      arch.NewContainers(p, &g),
 		decl:   map[string]arch.Site{},
 		usesOf: map[string][]arch.Use{},

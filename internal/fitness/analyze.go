@@ -181,6 +181,7 @@ func checked(in *arch.Input) (*subject, Verification) {
 	s.checkCalls()
 	checkFields(s.ledger, s.m.Fitness.Fields, s.p.Facts.Uses, s.packagePaths())
 	checkUnusedExports(s.ledger, s.m.Fitness.UnusedExports, s.p)
+	checkWriteOnlyFields(s.ledger, s.m.Fitness.WriteOnlyFields, s.p)
 	checkInterfacesOnly(
 		s.ledger,
 		s.m.Fitness.InterfacesOnly,

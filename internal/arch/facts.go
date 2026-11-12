@@ -48,6 +48,7 @@ type Facts struct {
 	Signatures   []Signature   `json:"signatures"`
 	ConstExprs   []ConstExpr   `json:"constExprs"`
 	Constants    []Constant    `json:"constants"`
+	Variables    []Variable    `json:"variables"`
 	NilNils      []NilNil      `json:"nilNils"`
 	UnkeyedLits  []UnkeyedLit  `json:"unkeyedLits"`
 	ConstIndexes []ConstIndex  `json:"constIndexes"`
@@ -63,15 +64,18 @@ type Facts struct {
 	// callee: calls that may happen, where Calls are those that will
 	// (IMPROVEMENTS.md §10.1). UnresolvedCalls are the dynamic calls it
 	// resolves to nothing. Both are read only when a calls rule asks.
-	DynamicCalls    []Call          `json:"dynamicCalls,omitempty"`
-	UnresolvedCalls []Site          `json:"unresolvedCalls,omitempty"`
-	FieldWrites     []FieldAccess   `json:"fieldWrites"`
-	LockCalls       []LockCall      `json:"lockCalls"`
-	Linknames       []Linkname      `json:"linknames"`
-	UnsafeConvs     []UnsafeConv    `json:"unsafeConvs"`
-	ReflectByNames  []ReflectByName `json:"reflectByNames"`
-	Calls           []Call          `json:"calls"`
-	Clones          []CloneGroup    `json:"clones"`
+	DynamicCalls    []Call        `json:"dynamicCalls,omitempty"`
+	UnresolvedCalls []Site        `json:"unresolvedCalls,omitempty"`
+	FieldWrites     []FieldAccess `json:"fieldWrites"`
+	// FieldRefs sums, per field, the reads and writes of the whole build,
+	// sorted by field; unlike Uses they count a type's own methods.
+	FieldRefs      []FieldRef      `json:"fieldRefs,omitempty"`
+	LockCalls      []LockCall      `json:"lockCalls"`
+	Linknames      []Linkname      `json:"linknames"`
+	UnsafeConvs    []UnsafeConv    `json:"unsafeConvs"`
+	ReflectByNames []ReflectByName `json:"reflectByNames"`
+	Calls          []Call          `json:"calls"`
+	Clones         []CloneGroup    `json:"clones"`
 	// TestUses are the package-level objects of the packages under analysis
 	// that their external test packages (package x_test) name, as
 	// "pkg.Name", sorted. They are read from the test files' syntax alone,
@@ -167,6 +171,30 @@ type Constant struct {
 	// InitialState = Draft.
 	Alias bool `json:"alias"`
 	Site  Site `json:"site"`
+}
+
+// FieldRef is every reference the build makes to one field of an in-scope
+// struct type, in its own methods too: how many read it, how many write it
+// (an assignment, an increment, or a keyed composite literal setting it),
+// and the first of them. Taking a field's address counts as a read, and so
+// do a comparison of its struct and the struct's use as a map key, which
+// read every field; a comparison inside generic code goes unseen.
+type FieldRef struct {
+	// Field is "pkg.Type.Name", and Owner is the type's ID.
+	Field    string `json:"field"`
+	Owner    string `json:"owner"`
+	Package  string `json:"package"`
+	Exported bool   `json:"exported"`
+	Reads    int    `json:"reads"`
+	Writes   int    `json:"writes"`
+	Site     Site   `json:"site"`
+}
+
+// Variable is a package-level variable declaration.
+type Variable struct {
+	ID       string `json:"id"`
+	Exported bool   `json:"exported"`
+	Site     Site   `json:"site"`
 }
 
 // NilNil is a return of nil, nil from a function whose results are a

@@ -15,7 +15,7 @@ type export struct {
 }
 
 // checkUnusedExports reports, for each unusedExports rule, every exported
-// type, function and constant of its packages that no other package and no
+// type, function, constant and variable of its packages that no other package and no
 // external test uses, directly or as part of the API it does use.
 func checkUnusedExports(l *ledger, rules []arch.UnusedExports, p *arch.Program) {
 	used := usedAPI(p)
@@ -48,8 +48,8 @@ func checkUnusedExports(l *ledger, rules []arch.UnusedExports, p *arch.Program) 
 	}
 }
 
-// exportsOf lists the exported package-level types, functions and constants
-// of every package but main, in the program's order.
+// exportsOf lists the exported package-level types, functions, constants and
+// variables of every package but main, in the program's order.
 func exportsOf(p *arch.Program) []export {
 	mains := map[string]bool{}
 	for _, pkg := range p.Packages {
@@ -70,15 +70,15 @@ func exportsOf(p *arch.Program) []export {
 			add(fn.ID, fn.Package, fn.Name, fn.Span)
 		}
 	}
+	addSite := func(id string, site *arch.Site) {
+		add(id, site.Package, id[len(site.Package)+1:],
+			arch.Span{File: site.File, Start: site.Line, End: site.Line})
+	}
 	for i := range p.Facts.Constants {
-		c := &p.Facts.Constants[i]
-		name := c.ID[len(c.Site.Package)+1:]
-		add(
-			c.ID,
-			c.Site.Package,
-			name,
-			arch.Span{File: c.Site.File, Start: c.Site.Line, End: c.Site.Line},
-		)
+		addSite(p.Facts.Constants[i].ID, &p.Facts.Constants[i].Site)
+	}
+	for i := range p.Facts.Variables {
+		addSite(p.Facts.Variables[i].ID, &p.Facts.Variables[i].Site)
 	}
 	return out
 }
