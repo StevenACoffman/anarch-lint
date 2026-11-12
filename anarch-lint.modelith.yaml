@@ -21,6 +21,15 @@ enums:
       - name: judge
       - name: human
       - name: adversary
+  Locality:
+    values:
+      - name: function
+      - name: type
+      - name: file
+      - name: package
+      - name: subsystem
+      - name: system
+      - name: external
   RuleGate:
     values:
       - name: fail
