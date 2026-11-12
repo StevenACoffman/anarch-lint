@@ -585,6 +585,52 @@ func TestJudge(t *testing.T) {
 	}
 }
 
+// A reply the parser rejects is asked again by judge retry, in a new prompt
+// that shows the defects.
+func TestJudgeRetry(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	run := filepath.Join(dir, "run")
+	base := []string{
+		"-C", connascenceFixture, "--judgements", filepath.Join(dir, "judgements.json"),
+		"judge", "--run", run, "--cache", filepath.Join(dir, "cache"),
+	}
+	if code, out, errOut := runCLI(t, append(base, "emit",
+		"--config", "a=model-one", "--config", "b=model-two")...); code != 0 {
+		t.Fatalf("emit exit %d: %s%s", code, out, errOut)
+	}
+	answerRun(t, run, false)
+	replies, err := filepath.Glob(filepath.Join(run, "*.reply.md"))
+	if err != nil || len(replies) == 0 {
+		t.Fatalf("no replies: %v", err)
+	}
+	if err := os.WriteFile(replies[0], []byte("no fenced block"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := filepath.Glob(filepath.Join(run, "*.prompt.md"))
+	code, out, errOut := runCLI(t, append(base, "retry")...)
+	if code != 0 || !strings.Contains(out, "1 questions asked again, 1 prompts") {
+		t.Fatalf("retry exit %d: %s%s", code, out, errOut)
+	}
+	after, _ := filepath.Glob(filepath.Join(run, "*.prompt.md"))
+	var added []string
+	for _, p := range after {
+		if !slices.Contains(before, p) {
+			added = append(added, p)
+		}
+	}
+	if len(added) != 1 {
+		t.Fatalf("want one new prompt, got %v", added)
+	}
+	src, err := os.ReadFile(added[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "want exactly one fenced block, found 0") {
+		t.Fatalf("the prompt does not show the defect:\n%s", src)
+	}
+}
+
 // answerRun writes a reply to every item of a judging run: a canary's
 // labelled answer, or its opposite when wrongCanaries; for any other item
 // the family's first answer, or a score of 5.

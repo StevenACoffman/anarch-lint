@@ -42,6 +42,13 @@ const (
 	StaleEvidence StaleCause = "evidence"
 )
 
+// pairArrow and swappedArrow join the two sides of a pair slot's subject:
+// "from->to" as the slot is named, "to<-from" with its sides swapped.
+const (
+	pairArrow    = "->"
+	swappedArrow = "<-"
+)
+
 // SlotStatus says whether a judgement slot has a verdict that applies.
 type SlotStatus string
 
@@ -259,6 +266,24 @@ func (slot *JudgementSlot) apply(c *Criterion) {
 	case SlotPending:
 		c.Reason = "needs a reviewer; see the judgement slot"
 	}
+}
+
+// PairCriterion is the slot ID of a family's question about the ordered pair
+// from, to: "family/from->to".
+func PairCriterion(family, from, to string) string {
+	return family + "/" + from + pairArrow + to
+}
+
+// SwapSides returns a pair slot's ID as it reads with the pair's sides
+// swapped, "family/to<-from", naming the same pair in the other order, so a
+// judge can be asked both ways (mmi-plan.md §9.3 G); false for any other ID.
+func SwapSides(id string) (string, bool) {
+	family, subject, ok := strings.Cut(id, "/")
+	from, to, pair := strings.Cut(subject, pairArrow)
+	if !ok || !pair {
+		return "", false
+	}
+	return family + "/" + to + swappedArrow + from, true
 }
 
 // SlotAnswers returns the answers a slot ID accepts, nil for an MMI

@@ -52,7 +52,8 @@ func (j *judge) judgePair(r *Report, p *Pair) {
 	}
 	if j.sharesModelOnPurpose(p) {
 		r.Suppressed = append(r.Suppressed,
-			j.slots.suppression("integration-pattern/"+p.From+"->"+p.To, arch.RuleLeakedModel, p))
+			j.slots.suppression(arch.PairCriterion("integration-pattern", p.From, p.To),
+				arch.RuleLeakedModel, p))
 	} else {
 		j.gateable(r, p, &Candidate{
 			Rule:    arch.RuleLeakedModel,
@@ -161,7 +162,7 @@ func (j *judge) sharesModelOnPurpose(p *Pair) bool {
 		p.Evidence...)
 	ev = append(ev, j.domains.integrationEvidence(p.From, p.To)...)
 	switch j.slots.ask(&arch.SlotRequest{
-		Criterion: "integration-pattern/" + p.From + "->" + p.To, Evidence: ev,
+		Criterion: arch.PairCriterion("integration-pattern", p.From, p.To), Evidence: ev,
 	}) {
 	case "shared-kernel", "partnership", "conformist":
 		return true

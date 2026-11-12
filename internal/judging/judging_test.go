@@ -231,7 +231,7 @@ func answerAll(t *testing.T, m *judging.Manifest, canaries []judging.Labelled,
 		it := &m.Items[i]
 		answer := answers[it.Config]
 		if it.Kind == judging.KindCanary {
-			answer = labels[it.View.ID]
+			answer = labels[it.Criterion]
 			if it.Config == wrong {
 				answer = map[string]string{
 					"confirmed": "rejected", "rejected": "confirmed",
@@ -304,6 +304,36 @@ func TestAdmit(t *testing.T) {
 			}, r.Verdicts).Status)
 		})
 	}
+}
+
+// A pair slot's second sample swaps the pair's sides as well as reversing
+// the exhibits; both samples are answers to the one slot.
+func TestPairSlotsAreAskedInBothOrders(t *testing.T) {
+	t.Parallel()
+	pair := arch.PairCriterion("integration-pattern", "m/a", "m/b")
+	m := judging.Emit(&judging.EmitInput{
+		Slots: []arch.JudgementSlot{arch.NewSlot(&arch.SlotRequest{
+			Criterion: pair,
+			Evidence:  []string{"m/a depends on m/b at the model level", "site: a/a.go:3"},
+		}, nil)},
+		Configs: configs(), Budget: judging.DefaultBudget(),
+	})
+	shown := map[int]string{}
+	replies := map[string]string{}
+	for _, it := range m.Items {
+		equals(t, pair, it.Criterion)
+		if it.Config == "a" {
+			shown[it.Sample] = it.View.ID
+		}
+		replies[it.Key] = reply("partnership", "both teams plan together, reply "+it.Key)
+	}
+	equals(t, map[int]string{
+		0: "integration-pattern/m/a->m/b", 1: "integration-pattern/m/b<-m/a",
+	}, shown)
+	r := judging.Admit(&judging.AdmitInput{Manifest: m, Replies: replies})
+	equals(t, 1, len(r.Tallies))
+	equals(t, pair, r.Tallies[0].Criterion)
+	equals(t, judging.TallyApplied, r.Tallies[0].Outcome)
 }
 
 // TestAdmitRefusesTemplates: a rationale given for one slot and repeated for

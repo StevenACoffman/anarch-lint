@@ -79,7 +79,11 @@ func (cfg *emitConfig) exec(ctx context.Context, args []string) error {
 		Slots: slots, Canaries: canaries, Gold: gold, Configs: configs,
 		Budget: judging.Budget{MaxExhibits: cfg.maxExhibits, MaxExhibitBytes: cfg.maxExhibitBytes},
 	})
-	written, err := cfg.write(&m)
+	cached, err := cfg.replies(&m, true)
+	if err != nil {
+		return fmt.Errorf("judge emit: %w", err)
+	}
+	written, err := cfg.write(&m, cached)
 	if err != nil {
 		return fmt.Errorf("judge emit: %w", err)
 	}
@@ -91,16 +95,16 @@ func (cfg *emitConfig) exec(ctx context.Context, args []string) error {
 	return nil
 }
 
-// write writes the manifest, and a prompt for every item whose reply is not
-// cached, returning how many prompts it wrote.
-func (cfg *emitConfig) write(m *judging.Manifest) (int, error) {
+// write writes the manifest, and a prompt for every item without a reply in
+// answered, returning how many prompts it wrote.
+func (cfg *Config) write(m *judging.Manifest, answered map[string]string) (int, error) {
 	dir := cfg.path(cfg.RunDir)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return 0, &arch.Error{Code: arch.EINVALID, Message: err.Error()}
 	}
 	var manifest bytes.Buffer
 	if err := arch.WriteJSON(&manifest, m); err != nil {
-		return 0, &arch.Error{Op: "judge.emitConfig.write", Err: err}
+		return 0, &arch.Error{Op: "judge.Config.write", Err: err}
 	}
 	if err := maybe.WriteFile(
 		filepath.Join(dir, manifestFile),
@@ -109,14 +113,10 @@ func (cfg *emitConfig) write(m *judging.Manifest) (int, error) {
 	); err != nil {
 		return 0, &arch.Error{Code: arch.EINVALID, Message: err.Error()}
 	}
-	cached, err := cfg.replies(m, true)
-	if err != nil {
-		return 0, err
-	}
 	written := 0
 	for i := range m.Items {
 		it := &m.Items[i]
-		if _, ok := cached[it.Key]; ok {
+		if _, ok := answered[it.Key]; ok {
 			continue
 		}
 		prompt := []byte(judging.Render(it))
