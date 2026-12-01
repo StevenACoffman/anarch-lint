@@ -13,11 +13,14 @@ import (
 // the assumptions: a commit touching more files is a sweep (a rename, a
 // reformat) that says nothing about coupling; two subsystems couple in time
 // when they share at least minShared commits with a score of at least
-// hiddenScore.
+// hiddenScore. A hidden coupling also needs minCommits commits of each
+// subsystem, code-maat's minimum revisions: two subsystems that changed twice,
+// together both times, score 1 on too little history to mean anything.
 const (
 	maxCommitFiles = 40
 	minShared      = 2
 	hiddenScore    = 0.5
+	minCommits     = 5
 )
 
 // maxHotspotFuncs is how many of a hotspot's functions its evidence names.
@@ -32,6 +35,17 @@ type CoChange struct {
 	B      string  `json:"b"`
 	Shared int     `json:"shared"`
 	Score  float64 `json:"score"`
+}
+
+// SumOfCoupling is how much one subsystem changed with the others: each
+// commit of the range that changed it and n − 1 other declared subsystems adds
+// n − 1 to Sum, sweeps left out (code-maat's sum of coupling). Commits counts
+// every commit that changed it, sweeps included. One near the top changes with
+// everything, which is omnipresence seen in time.
+type SumOfCoupling struct {
+	Subsystem string `json:"subsystem"`
+	Commits   int    `json:"commits"`
+	Sum       int    `json:"sum"`
 }
 
 // Hotspot is a package that changes often and is complex: Tornhill's
@@ -66,38 +80,70 @@ type commitSubsystems struct {
 	sweep bool
 }
 
-// coChange returns every pair of subsystems that changed together in at
-// least minShared commits of the range, by score, then by shared commits and
-// names; it is empty without a range.
-func (h *history) coChange() []CoChange {
-	out := make([]CoChange, 0)
-	if h.churn == nil {
-		return out
+// coChangeCounts are what the co-change measures count over the commits of
+// the range: each subsystem's commits, sweeps included; the commits each pair
+// shared, keyed in sorted order; and each subsystem's sum of coupling. Sweeps
+// count toward neither of the last two.
+type coChangeCounts struct {
+	commits map[string]int
+	shared  map[[2]string]int
+	sums    map[string]int
+}
+
+// countCoChange counts the commits of the range; every map is empty without
+// a range.
+func (h *history) countCoChange() coChangeCounts {
+	cc := coChangeCounts{
+		commits: map[string]int{}, shared: map[[2]string]int{}, sums: map[string]int{},
 	}
-	commits := map[string]int{}
-	shared := map[[2]string]int{}
+	if h.churn == nil {
+		return cc
+	}
 	for _, subs := range h.subsystemsByCommit() {
 		for i, a := range subs.names {
-			commits[a]++
+			cc.commits[a]++
 			if subs.sweep {
 				continue
 			}
+			cc.sums[a] += len(subs.names) - 1
 			for _, b := range subs.names[i+1:] {
-				shared[[2]string{a, b}]++
+				cc.shared[[2]string{a, b}]++
 			}
 		}
 	}
-	for pair, n := range shared {
+	return cc
+}
+
+// pairs returns every pair of subsystems that changed together in at least
+// minShared commits, by score, then by shared commits and names.
+func (cc *coChangeCounts) pairs() []CoChange {
+	out := make([]CoChange, 0)
+	for pair, n := range cc.shared {
 		if n >= minShared {
 			out = append(out, CoChange{
 				A: pair[0], B: pair[1], Shared: n,
-				Score: round6(float64(n) / math.Sqrt(float64(commits[pair[0]]*commits[pair[1]]))),
+				Score: round6(float64(n) /
+					math.Sqrt(float64(cc.commits[pair[0]]*cc.commits[pair[1]]))),
 			})
 		}
 	}
 	slices.SortFunc(out, func(x, y CoChange) int {
 		return cmp.Or(cmp.Compare(y.Score, x.Score), cmp.Compare(y.Shared, x.Shared),
 			cmp.Compare(x.A, y.A), cmp.Compare(x.B, y.B))
+	})
+	return out
+}
+
+// sumsOfCoupling returns every subsystem that changed, the highest sum of
+// coupling first, then by commits and name.
+func (cc *coChangeCounts) sumsOfCoupling() []SumOfCoupling {
+	out := make([]SumOfCoupling, 0, len(cc.commits))
+	for sub, n := range cc.commits {
+		out = append(out, SumOfCoupling{Subsystem: sub, Commits: n, Sum: cc.sums[sub]})
+	}
+	slices.SortFunc(out, func(x, y SumOfCoupling) int {
+		return cmp.Or(cmp.Compare(y.Sum, x.Sum), cmp.Compare(y.Commits, x.Commits),
+			cmp.Compare(x.Subsystem, y.Subsystem))
 	})
 	return out
 }
@@ -140,13 +186,14 @@ func (h *history) fileSubsystems() map[string]string {
 }
 
 // hiddenCouplings returns a candidate for each pair that changes together
-// above the threshold although neither imports the other: coupling the code
-// does not show, through a shared schema, a wire format or a copied
-// algorithm. It may be coincidence, so it is a candidate, never a finding.
-func (h *history) hiddenCouplings(cc []CoChange) []Candidate {
+// above the threshold, each side in at least minCommits commits, although
+// neither imports the other: coupling the code does not show, through a
+// shared schema, a wire format or a copied algorithm. It may be coincidence,
+// so it is a candidate, never a finding.
+func (h *history) hiddenCouplings(pairs []CoChange, commits map[string]int) []Candidate {
 	var out []Candidate
-	for _, c := range cc {
-		if c.Score < hiddenScore ||
+	for _, c := range pairs {
+		if c.Score < hiddenScore || min(commits[c.A], commits[c.B]) < minCommits ||
 			h.g.Subsystems.Weight(c.A, c.B) > 0 || h.g.Subsystems.Weight(c.B, c.A) > 0 {
 			continue
 		}
@@ -158,8 +205,11 @@ func (h *history) hiddenCouplings(cc []CoChange) []Candidate {
 				"yet neither imports the other", c.A, c.B, c.Shared, c.Score),
 			Fix: "find what both depend on without importing it, such as a schema, a wire " +
 				"format or a copied algorithm, and make it explicit in one place, or merge them",
-			Evidence: []string{fmt.Sprintf("co-change from %s to %s",
-				short(h.churn.Since), short(h.churn.Head))},
+			Evidence: []string{
+				fmt.Sprintf("co-change from %s to %s", short(h.churn.Since), short(h.churn.Head)),
+				fmt.Sprintf("%s changed in %d commits, %s in %d",
+					c.A, commits[c.A], c.B, commits[c.B]),
+			},
 		}))
 	}
 	return out
@@ -272,12 +322,16 @@ func coChangeAssumption() arch.Assumption {
 		ID: "co-change",
 		Text: fmt.Sprintf("Two subsystems co-change when at least %d commits of the range changed "+
 			"both; their score is shared ÷ √(commits of each). A commit changing more than %d "+
-			"files is a sweep and counts toward neither pair. A pair scoring %g or more with no "+
-			"import either way is a hidden-coupling candidate. A hotspot is commits × summed "+
+			"files is a sweep: it counts toward each subsystem's commits, but toward no pair and "+
+			"no sum of coupling. A pair scoring %g or more, each side changed in at least %d "+
+			"commits, with no import either way is a hidden-coupling candidate. A subsystem's "+
+			"sum of coupling adds n − 1 for each commit that changed it and n − 1 other "+
+			"subsystems. A hotspot is commits × summed "+
 			"cyclomatic complexity; one above the model's history maxHotspot is a finding. "+
 			"The model's history window is the last commits of HEAD's first-parent line, "+
-			"merges' other parents included.", minShared, maxCommitFiles, hiddenScore),
-		Source: "IMPROVEMENTS.md 4.1 (gortex cochange.Mine; Tornhill's hotspots); docs/adr/0017",
+			"merges' other parents included.", minShared, maxCommitFiles, hiddenScore, minCommits),
+		Source: "IMPROVEMENTS.md 4.1 (gortex cochange.Mine; Tornhill's hotspots), 11.5 " +
+			"(code-maat); docs/adr/0017",
 	}
 }
 

@@ -47,6 +47,21 @@ type Coupling struct {
 	Cuts []Edge `json:"cuts"`
 }
 
+// CutPayoff is what cutting one edge would pay: g's coupling without it
+// (IMPROVEMENTS.md 12.4). Compared with the coupling with it, it says which
+// cut lowers the propagation cost or shrinks the largest cycle most. It is a
+// report, never a gate.
+type CutPayoff struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	// CCD, PropagationCost, RelativeCyclicity and MaxCycleGroup are the
+	// graph's without the edge, as Coupling defines them.
+	CCD               int     `json:"ccd"`
+	PropagationCost   float64 `json:"propagationCost"`
+	RelativeCyclicity float64 `json:"relativeCyclicity"`
+	MaxCycleGroup     int     `json:"maxCycleGroup"`
+}
+
 // eadesState is the shrinking graph greedyOrder works on: which nodes remain,
 // and the summed cut cost of each remaining node's incoming and outgoing
 // edges.
@@ -60,14 +75,10 @@ type eadesState struct {
 // CouplingOf computes the coupling metrics of g. An empty graph yields zero
 // ratios rather than a division by zero.
 func CouplingOf(g Graph) Coupling {
-	c := Coupling{Nodes: g.Len(), CutMethod: CutExact, Cuts: make([]Edge, 0)}
-	for _, d := range g.DependsUpon() {
-		c.CCD += d
-	}
-	cyclicity := 0
-	for _, grp := range g.CycleGroups() {
-		cyclicity += len(grp) * len(grp)
-		c.MaxCycleGroup = max(c.MaxCycleGroup, len(grp))
+	groups := g.CycleGroups()
+	c := shapeOf(g, groups)
+	c.CutMethod, c.Cuts = CutExact, make([]Edge, 0)
+	for _, grp := range groups {
 		cuts, exact := minimumCut(g.subgraph(grp))
 		if !exact {
 			c.CutMethod = CutGreedy
@@ -78,12 +89,42 @@ func CouplingOf(g Graph) Coupling {
 		c.SDI += cutCost(e)
 	}
 	slices.SortFunc(c.Cuts, compareEdges)
+	return c
+}
+
+// shapeOf computes the metrics of g that need no cut: its dependencies and
+// its cyclicity, from its cycle groups.
+func shapeOf(g Graph, groups [][]string) Coupling {
+	c := Coupling{Nodes: g.Len()}
+	for _, d := range g.DependsUpon() {
+		c.CCD += d
+	}
+	cyclicity := 0
+	for _, grp := range groups {
+		cyclicity += len(grp) * len(grp)
+		c.MaxCycleGroup = max(c.MaxCycleGroup, len(grp))
+	}
 	if n := float64(c.Nodes); n > 0 {
 		c.ACD = round6(float64(c.CCD) / n)
 		c.PropagationCost = round6(float64(c.CCD) / (n * n))
 		c.RelativeCyclicity = round6(math.Sqrt(float64(cyclicity)) / n)
 	}
 	return c
+}
+
+// CutPayoffsOf returns, for each of cuts in order, what removing that edge
+// alone from g would pay.
+func CutPayoffsOf(g Graph, cuts []Edge) []CutPayoff {
+	out := make([]CutPayoff, 0, len(cuts))
+	for _, cut := range cuts {
+		without := g.withoutEdge(cut.From, cut.To)
+		c := shapeOf(without, without.CycleGroups())
+		out = append(out, CutPayoff{
+			From: cut.From, To: cut.To, CCD: c.CCD, PropagationCost: c.PropagationCost,
+			RelativeCyclicity: c.RelativeCyclicity, MaxCycleGroup: c.MaxCycleGroup,
+		})
+	}
+	return out
 }
 
 // minimumCut returns edges of the strongly connected graph g whose removal

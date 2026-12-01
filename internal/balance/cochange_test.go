@@ -12,7 +12,8 @@ import (
 
 // Two subsystems that change together without importing each other are a
 // hidden-coupling candidate; a pair that imports one way is not, and a sweep
-// counts toward each subsystem's commits but toward no pair.
+// counts toward each subsystem's commits but toward no pair and no sum of
+// coupling.
 func TestCoChange(t *testing.T) {
 	t.Parallel()
 	in := fixture()
@@ -32,8 +33,8 @@ func TestCoChange(t *testing.T) {
 	}
 	commits := map[string][]string{
 		"auth/a.go":    {"c3", "c4"},
-		"billing/b.go": {"c1", "c2", "c3", "c4", "c5"},
-		"web/w.go":     {"c1", "c2", "c5"},
+		"billing/b.go": {"c1", "c2", "c3", "c4", "c5", "c6", "c7"},
+		"web/w.go":     {"c1", "c2", "c5", "c6", "c7"},
 	}
 	for i := range 41 { // c5 also changes 41 other files: a sweep
 		commits[fmt.Sprintf("other/f%d.go", i)] = []string{"c5"}
@@ -45,12 +46,17 @@ func TestCoChange(t *testing.T) {
 		}},
 	})
 
-	// billing has 5 commits, web 3 and auth 2; the sweep shares none. c5 has
-	// no known author, which counts as none.
+	// billing has 7 commits, web 5 and auth 2; the sweep shares none. c5 to
+	// c7 have no known author, which counts as none.
 	equals(t, []balance.CoChange{
-		{A: "auth", B: "billing", Shared: 2, Score: 0.632456},
-		{A: "billing", B: "web", Shared: 2, Score: 0.516398},
+		{A: "billing", B: "web", Shared: 4, Score: 0.676123},
+		{A: "auth", B: "billing", Shared: 2, Score: 0.534522},
 	}, r.CoChange)
+	equals(t, []balance.SumOfCoupling{
+		{Subsystem: "billing", Commits: 7, Sum: 6},
+		{Subsystem: "web", Commits: 5, Sum: 4},
+		{Subsystem: "auth", Commits: 2, Sum: 2},
+	}, r.SumOfCoupling)
 	var hidden []string
 	for _, c := range r.Candidates {
 		if c.Rule == "hidden-coupling" {
@@ -59,9 +65,28 @@ func TestCoChange(t *testing.T) {
 	}
 	equals(t, []string{"billing ↔ web"}, hidden) // billing imports auth
 	equals(t, []balance.Hotspot{
-		{Package: "m/billing", Commits: 5, Complexity: 3, Authors: 2},
-		{Package: "m/web", Commits: 3, Complexity: 2, Authors: 2},
+		{Package: "m/billing", Commits: 7, Complexity: 3, Authors: 2},
+		{Package: "m/web", Commits: 5, Complexity: 2, Authors: 2},
 	}, r.Hotspots)
+}
+
+// Two subsystems that changed twice, together both times, score 1 but are
+// no hidden-coupling candidate: each needs five commits before its pair can
+// be one (IMPROVEMENTS.md 11.5).
+func TestHiddenCouplingNeedsHistory(t *testing.T) {
+	t.Parallel()
+	r := balance.Analyze(&balance.Input{Input: fixture(), Churn: &arch.Churn{
+		Since: "a", Head: "b", Commits: map[string][]string{
+			"billing/b.go": {"c1", "c2"},
+			"web/w.go":     {"c1", "c2"},
+		},
+	}})
+	equals(t, []balance.CoChange{{A: "billing", B: "web", Shared: 2, Score: 1}}, r.CoChange)
+	for _, c := range r.Candidates {
+		if c.Rule == arch.RuleHiddenCoupling {
+			t.Errorf("unexpected candidate %s ↔ %s", c.Subject, c.Object)
+		}
+	}
 }
 
 // Without a revision range there is no co-change and no hotspot.
@@ -69,6 +94,7 @@ func TestCoChangeNeedsARange(t *testing.T) {
 	t.Parallel()
 	r := balance.Analyze(&balance.Input{Input: fixture()})
 	equals(t, []balance.CoChange{}, r.CoChange)
+	equals(t, []balance.SumOfCoupling{}, r.SumOfCoupling)
 	equals(t, []balance.Hotspot{}, r.Hotspots)
 }
 

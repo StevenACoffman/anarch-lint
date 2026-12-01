@@ -1,9 +1,11 @@
 package gopackages
 
 import (
+	"cmp"
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/types/typeutil"
@@ -80,7 +82,7 @@ func (s *factSink) typeFacts(fc *fileContext, ts *ast.TypeSpec, id string) {
 }
 
 // valueFacts records a package-level var or const declaration: its
-// constants, and the uses in its initializers.
+// constants or variables, and the uses in its initializers.
 func (s *factSink) valueFacts(fc *fileContext, d *ast.GenDecl) {
 	w := s.walker(fc, "", "")
 	for _, spec := range d.Specs {
@@ -90,6 +92,8 @@ func (s *factSink) valueFacts(fc *fileContext, d *ast.GenDecl) {
 		}
 		if d.Tok == token.CONST {
 			s.constants(fc, vs, w)
+		} else {
+			s.variables(fc, vs, w)
 		}
 		for _, v := range vs.Values {
 			w.walk(v)
@@ -118,6 +122,19 @@ func (s *factSink) constants(fc *fileContext, vs *ast.ValueSpec, w *factWalker) 
 			Exported: c.Exported(),
 			Alias:    alias,
 			Site:     w.site(name.Pos()),
+		})
+	}
+}
+
+// variables records the package-level variables one spec declares.
+func (s *factSink) variables(fc *fileContext, vs *ast.ValueSpec, w *factWalker) {
+	for _, name := range vs.Names {
+		v, ok := fc.pkg.TypesInfo.Defs[name].(*types.Var)
+		if !ok || name.Name == "_" {
+			continue
+		}
+		s.facts.Variables = append(s.facts.Variables, arch.Variable{
+			ID: objectID(v, ""), Exported: v.Exported(), Site: w.site(name.Pos()),
 		})
 	}
 }
@@ -251,11 +268,19 @@ func (s *factSink) sortFacts() arch.Facts {
 	for _, c := range s.calls {
 		f.Calls = append(f.Calls, *c)
 	}
+	for _, fr := range s.fields {
+		f.FieldRefs = append(f.FieldRefs, *fr)
+	}
+	slices.SortFunc(
+		f.FieldRefs,
+		func(a, b arch.FieldRef) int { return cmp.Compare(a.Field, b.Field) },
+	)
 	sortBySite(f.Calls, func(c arch.Call) arch.Site { return c.Site })
 	sortBySite(f.Uses, func(u arch.Use) arch.Site { return u.Site })
 	sortBySite(f.Signatures, func(s arch.Signature) arch.Site { return s.Site })
 	sortBySite(f.ConstExprs, func(c arch.ConstExpr) arch.Site { return c.Site })
 	sortBySite(f.Constants, func(c arch.Constant) arch.Site { return c.Site })
+	sortBySite(f.Variables, func(v arch.Variable) arch.Site { return v.Site })
 	sortBySite(f.NilNils, func(n arch.NilNil) arch.Site { return n.Site })
 	sortBySite(f.UnkeyedLits, func(u arch.UnkeyedLit) arch.Site { return u.Site })
 	sortBySite(f.ConstIndexes, func(c arch.ConstIndex) arch.Site { return c.Site })

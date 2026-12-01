@@ -106,6 +106,9 @@ func (q question) item(c *Config, sample int, budget Budget) Item {
 	if sample == 1 {
 		exhibits = slices.Clone(exhibits)
 		slices.Reverse(exhibits)
+		if swapped, ok := arch.SwapSides(view.ID); ok {
+			view.ID = swapped
+		}
 	}
 	omitted := max(0, len(exhibits)-budget.MaxExhibits)
 	exhibits = exhibits[:len(exhibits)-omitted]
@@ -120,6 +123,7 @@ func (q question) item(c *Config, sample int, budget Budget) Item {
 			c.Hash(),
 			strconv.Itoa(sample),
 		),
+		Criterion:    q.slot.Criterion,
 		Kind:         q.kind,
 		Family:       FamilyOf(q.slot.Criterion),
 		Config:       c.Name,
@@ -175,6 +179,13 @@ func Render(it *Item) string {
 	}
 	if it.Coverage != nil {
 		b.WriteString(adversaryBrief(it.Coverage))
+	}
+	if len(it.Defects) > 0 {
+		b.WriteString("\n## Your Earlier Reply\n\nAn earlier reply to this question was " +
+			"refused. Reply again without these defects:\n\n")
+		for _, d := range it.Defects {
+			fmt.Fprintf(&b, "- %s\n", d)
+		}
 	}
 	b.WriteString(replyFormat(len(v.Answers) == 0))
 	return b.String()

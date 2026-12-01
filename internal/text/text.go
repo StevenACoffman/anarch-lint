@@ -39,6 +39,7 @@ func WriteReport(w io.Writer, r *arch.Report) error {
 		writeCoupling(tw, "COUPLING WITH DISPATCH (an upper bound for the monotone measures)",
 			r.CouplingWithDispatch)
 	}
+	writeCutPayoffs(tw, &r.Coupling.Packages, r.CutPayoffs)
 	writePackages(tw, r.Packages)
 	writeRank(tw, r.ComponentRank)
 	writeCommunities(tw, &r.Communities)
@@ -82,13 +83,18 @@ func writeExcluded(w io.Writer, files []arch.ExcludedFile) {
 }
 
 // writeCommunities names the packages whose import community mostly lies in
-// another subsystem: advice, which never gates.
+// another subsystem, and the omnipresent packages: advice, which never gates.
 func writeCommunities(w io.Writer, c *arch.Communities) {
-	_, _ = fmt.Fprintf(w, "\nCOMMUNITIES (%s of the import graph, advice; %d misplaced)\n",
-		arch.Plural(len(c.Groups), "group"), len(c.Misplaced))
+	_, _ = fmt.Fprintf(w, "\nCOMMUNITIES (%s of the import graph, advice; %d misplaced, "+
+		"%d omnipresent)\n", arch.Plural(len(c.Groups), "group"), len(c.Misplaced),
+		len(c.Omnipresent))
 	for _, m := range c.Misplaced {
 		_, _ = fmt.Fprintf(w, "  %s\tdeclared in %s, couples with %s\t\n",
 			m.Package, m.Subsystem, m.Community)
+	}
+	for _, o := range c.Omnipresent {
+		_, _ = fmt.Fprintf(w, "  %s\tomnipresent %s: %s, %s\t\n", o.Package, o.Role,
+			arch.Plural(o.Importers, "importer"), arch.Plural(o.Imports, "import"))
 	}
 }
 
@@ -161,6 +167,19 @@ func writeOrdering(w io.Writer, o *arch.Ordering) {
 	}
 	for _, r := range rows {
 		_, _ = fmt.Fprintf(w, "  %s\t%s\t%d\n", r.criterion, r.name, r.value)
+	}
+}
+
+// writeCutPayoffs shows, for each import the package cut names, the package
+// graph's propagation cost and largest cycle group before and after cutting
+// it alone.
+func writeCutPayoffs(w io.Writer, packages *arch.Coupling, payoffs []arch.CutPayoff) {
+	_, _ = fmt.Fprintf(w, "\nIMPORTS TO CUT (%d; what cutting each alone would pay)\n",
+		len(payoffs))
+	for _, p := range payoffs {
+		_, _ = fmt.Fprintf(w, "  %s → %s\tpropagation cost %s → %s\tlargest cycle group %d → %d\n",
+			p.From, p.To, percentText(packages.PropagationCost), percentText(p.PropagationCost),
+			packages.MaxCycleGroup, p.MaxCycleGroup)
 	}
 }
 

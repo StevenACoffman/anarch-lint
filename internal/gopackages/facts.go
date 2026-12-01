@@ -23,6 +23,7 @@ type factSink struct {
 	facts   arch.Facts
 	uses    useTable
 	calls   callTable
+	fields  fieldTable
 }
 
 // useTable aggregates the Use facts per object and referring declaration.
@@ -31,6 +32,9 @@ type useTable map[useKey]*arch.Use
 // callTable aggregates the Call facts per callee and calling declaration.
 type callTable map[useKey]*arch.Call
 
+// fieldTable aggregates the FieldRef facts per field, over the whole build.
+type fieldTable map[string]*arch.FieldRef
+
 // factWalker extracts the connascence facts of one declaration
 // (connascence.md §4). It is created per declaration, so its maps describe
 // that declaration only.
@@ -38,6 +42,7 @@ type factWalker struct {
 	facts   *arch.Facts
 	uses    useTable
 	calls   callTable
+	fields  fieldTable
 	inScope map[string]bool
 	fc      *fileContext
 	// fn and typ are the enclosing function and type IDs every site carries.
@@ -60,6 +65,7 @@ func (s *factSink) walker(fc *fileContext, fn, typ string) *factWalker {
 		facts:    &s.facts,
 		uses:     s.uses,
 		calls:    s.calls,
+		fields:   s.fields,
 		inScope:  s.inScope,
 		fc:       fc,
 		fn:       fn,
@@ -72,7 +78,9 @@ func (s *factSink) walker(fc *fileContext, fn, typ string) *factWalker {
 }
 
 func newFactSink(inScope map[string]bool) *factSink {
-	return &factSink{inScope: inScope, uses: useTable{}, calls: callTable{}}
+	return &factSink{
+		inScope: inScope, uses: useTable{}, calls: callTable{}, fields: fieldTable{},
+	}
 }
 
 // add adds one reference, folding it into an earlier reference of the
@@ -160,6 +168,8 @@ func (w *factWalker) expr(n ast.Node) {
 		w.call(n)
 	case *ast.IndexExpr:
 		w.index(n)
+	case *ast.MapType:
+		w.fields.readWhole(w.info().TypeOf(n.Key), w.inScope, w.site(n.Pos()))
 	}
 }
 
@@ -228,6 +238,7 @@ func (w *factWalker) selector(sel *ast.SelectorExpr) {
 		return
 	}
 	w.handled[sel.Sel] = true
+	w.fields.add(s.Obj(), typeID(owner), w.site(sel.Sel.Pos()), w.writes[sel.Sel])
 	w.record(s.Obj(), arch.ObjectField, typeID(owner), sel.Sel.Pos(), w.writes[sel.Sel])
 }
 
@@ -262,6 +273,7 @@ func (w *factWalker) compositeLit(lit *ast.CompositeLit) {
 		}
 		if obj := w.info().Uses[key]; obj != nil {
 			w.handled[key] = true
+			w.fields.add(obj, typeID(tn), w.site(key.Pos()), true)
 			w.record(obj, arch.ObjectField, typeID(tn), key.Pos(), true)
 		}
 	}
@@ -292,12 +304,53 @@ func (w *factWalker) record(
 	w.uses.add(&u)
 }
 
+// readWhole counts a read of every field of t when t is a struct type of
+// the scope, not a pointer to one: a comparison or a map key reads the value
+// whole, the fields of the structs it holds included, without naming them.
+func (t fieldTable) readWhole(typ types.Type, inScope map[string]bool, site arch.Site) {
+	named, ok := types.Unalias(typ).(*types.Named)
+	if !ok {
+		return
+	}
+	st, ok := named.Underlying().(*types.Struct)
+	tn := named.Origin().Obj()
+	if !ok || tn.Pkg() == nil || !inScope[tn.Pkg().Path()] {
+		return
+	}
+	for i := range st.NumFields() {
+		t.add(st.Field(i), typeID(tn), site, false)
+		t.readWhole(st.Field(i).Type(), inScope, site)
+	}
+}
+
+// add counts one read or write of a field of the in-scope type owner,
+// keeping the first site.
+func (t fieldTable) add(field types.Object, owner string, site arch.Site, write bool) {
+	id := objectID(field, owner)
+	fr := t[id]
+	if fr == nil {
+		fr = &arch.FieldRef{
+			Field: id, Owner: owner, Package: field.Pkg().Path(), Exported: field.Exported(),
+			Site: site,
+		}
+		t[id] = fr
+	} else if arch.CompareSites(site, fr.Site) < 0 {
+		fr.Site = site
+	}
+	if write {
+		fr.Writes++
+	} else {
+		fr.Reads++
+	}
+}
+
 // binary records constants compared with == or !=, and pointer comparisons.
 func (w *factWalker) binary(b *ast.BinaryExpr) {
 	if b.Op != token.EQL && b.Op != token.NEQ {
 		return
 	}
 	x, y := w.info().Types[b.X], w.info().Types[b.Y]
+	w.fields.readWhole(x.Type, w.inScope, w.site(b.Pos()))
 	if (x.Value == nil) != (y.Value == nil) {
 		for _, e := range []ast.Expr{b.X, b.Y} {
 			w.constExpr(e, arch.ContextCompare, "", 0)

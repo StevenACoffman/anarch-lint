@@ -45,6 +45,7 @@ const (
 	RuleForbiddenFieldAccess     = "forbidden-field-access"
 	RuleFieldRestriction         = "field-restriction"
 	RuleUnusedExport             = "unused-export"
+	RuleWriteOnlyField           = "write-only-field"
 	RuleInterfacesOnly           = "interfaces-only"
 	RuleEmptySelector            = "empty-selector"
 	RuleWithoutReason            = "rule-without-reason"
@@ -207,6 +208,8 @@ func fitnessRules() map[string]string {
 		RuleForbiddenFieldAccess:    "a function reads or writes a field a fields rule forbids",
 		RuleFieldRestriction:        "a function outside the allowed packages accesses a restricted field",
 		RuleInterfacesOnly:          "a concrete type is used where only interfaces are allowed",
+		RuleUnusedExport:            "an exported identifier no other package nor external test uses",
+		RuleWriteOnlyField:          "a field the build writes but never reads",
 		RuleEmptySelector:           "a rule's package selector matches nothing",
 		RuleWithoutReason:           "a rule gives no reason",
 		RuleOutsideArchitecture:     "a package belongs to no subsystem, though the model requires it",

@@ -122,7 +122,7 @@ func Admit(in *AdmitInput) Result {
 		case a.item.Kind == KindAdversary:
 			challenges = append(challenges, *a)
 		case a.item.Kind == KindSlot && !refused[[2]string{a.item.Family, a.item.Config}]:
-			slots[a.item.View.ID] = append(slots[a.item.View.ID], *a)
+			slots[a.item.Criterion] = append(slots[a.item.Criterion], *a)
 		}
 	}
 	tallied := map[string]arch.Verdict{}
@@ -140,33 +140,31 @@ func Admit(in *AdmitInput) Result {
 }
 
 // parse reads every item's reply, recording the missing and the rejected,
-// and returns the accepted answers in key order. A rationale that repeats
-// one given earlier in the run, for another slot, is rejected as a template.
+// and returns the accepted answers in key order. An answered retry stands in
+// for the item it asks again.
 func (r *Result) parse(in *AdmitInput) []answer {
 	var out []answer
 	rationales := map[string]string{} // normalized rationale -> the slot that gave it
 	cited := map[string][]string{}    // cited exhibit texts -> the slots that cited them
+	replaced := superseded(&in.Manifest, in.Replies)
 	for i := range in.Manifest.Items {
 		it := &in.Manifest.Items[i]
+		if replaced[it.Key] {
+			continue
+		}
 		raw, ok := in.Replies[it.Key]
 		if !ok {
 			r.Missing = append(r.Missing, it.Key)
 			continue
 		}
-		reply, defects := Parse(raw, it)
-		text := normalizedText(reply.Rationale)
-		if first, seen := rationales[text]; seen && first != it.View.ID && len(defects) == 0 {
-			defects = append(defects, "the rationale repeats the one given for "+first)
-		}
-		if len(defects) > 0 {
-			r.Rejected = append(r.Rejected, Rejection{it.Key, it.View.ID, it.Config, defects})
+		a, ok := r.accept(it, raw, rationales)
+		if !ok {
 			continue
 		}
-		rationales[text] = cmp.Or(rationales[text], it.View.ID)
-		if set := citedTexts(&reply, &it.View); len(reply.Cites) > 1 {
-			cited[set] = append(cited[set], it.View.ID)
+		if set := citedTexts(&a.reply, &it.View); len(a.reply.Cites) > 1 {
+			cited[set] = append(cited[set], it.Criterion)
 		}
-		out = append(out, answer{it, reply})
+		out = append(out, a)
 	}
 	for _, set := range slices.Sorted(maps.Keys(cited)) {
 		if ids := slices.Compact(slices.Sorted(slices.Values(cited[set]))); len(ids) > 1 {
@@ -175,6 +173,31 @@ func (r *Result) parse(in *AdmitInput) []answer {
 		}
 	}
 	return out
+}
+
+// accept parses one item's reply, and returns its answer unless the reply is
+// rejected, which it records. A rationale that repeats one given earlier in
+// the run, for another slot, is rejected as a template; rationales holds
+// those given so far. A reply rejected in the last round is answered as an
+// abstention.
+func (r *Result) accept(it *Item, raw string, rationales map[string]string) (answer, bool) {
+	reply, defects := Parse(raw, it)
+	text := normalizedText(reply.Rationale)
+	if first, seen := rationales[text]; seen && first != it.Criterion && len(defects) == 0 {
+		defects = append(defects, "the rationale repeats the one given for "+first)
+	}
+	if len(defects) == 0 {
+		rationales[text] = cmp.Or(rationales[text], it.Criterion)
+		return answer{it, reply}, true
+	}
+	r.Rejected = append(r.Rejected, Rejection{it.Key, it.Criterion, it.Config, defects})
+	if it.Round < MaxRounds {
+		return answer{}, false
+	}
+	return answer{it, Reply{
+		Answer:    arch.AnswerInsufficient,
+		Rationale: fmt.Sprintf("abstained: %d replies were rejected", it.Round+1),
+	}}, true
 }
 
 // citedTexts is the set of exhibit texts a reply cites, as one string.
@@ -217,7 +240,10 @@ func (r *Result) canaries(in *AdmitInput, accepted []answer) map[[2]string]bool 
 		key := [2]string{it.Family, it.Config}
 		asked[key] = true
 		if !right[it.Key] {
-			misses[key] = append(misses[key], fmt.Sprintf("%s (sample %d)", it.View.ID, it.Sample))
+			misses[key] = append(
+				misses[key],
+				fmt.Sprintf("%s (sample %d)", it.Criterion, it.Sample),
+			)
 		}
 	}
 	refused := map[[2]string]bool{}

@@ -28,6 +28,9 @@ type Communities struct {
 	// Misplaced lists the packages whose community mostly lies in another
 	// declared subsystem, by package.
 	Misplaced []Misplaced `json:"misplaced"`
+	// Omnipresent lists the packages that far more packages import, or that
+	// import far more, than the mean, by package.
+	Omnipresent []Omnipresent `json:"omnipresent"`
 }
 
 // Community is a group of packages that import each other more than they
@@ -85,7 +88,7 @@ func communitiesOf(packages *Graph, assigned map[string]string) Communities {
 		misplaced,
 		func(a, b Misplaced) int { return cmp.Compare(a.Package, b.Package) },
 	)
-	return Communities{Groups: groups, Misplaced: misplaced}
+	return Communities{Groups: groups, Misplaced: misplaced, Omnipresent: omnipresentOf(packages)}
 }
 
 // louvainParts returns the connected parts of the Louvain communities of

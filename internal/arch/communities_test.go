@@ -57,7 +57,8 @@ func TestCommunities(t *testing.T) {
 			{Packages: []string{"m/b/one", "m/b/three", "m/b/two"}, Subsystem: "b"},
 			{Packages: []string{"m/lone"}},
 		},
-		Misplaced: []arch.Misplaced{{Package: "m/b/glue", Subsystem: "b", Community: "a"}},
+		Misplaced:   []arch.Misplaced{{Package: "m/b/glue", Subsystem: "b", Community: "a"}},
+		Omnipresent: []arch.Omnipresent{},
 	}, r.Communities)
 }
 

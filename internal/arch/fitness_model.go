@@ -40,16 +40,18 @@ type Fitness struct {
 	RequireAssigned bool `json:"requireAssigned,omitempty"`
 	// StrictLayers lets each layer import only the one directly below it in
 	// the model's order.
-	StrictLayers   bool             `json:"strictLayers,omitempty"`
-	LayerAccess    []LayerAccess    `json:"layerAccess,omitempty"`
-	Onion          Onion            `json:"onion,omitzero"`
-	Slices         []Slices         `json:"slices,omitempty"`
-	Dependents     []Dependents     `json:"dependents,omitempty"`
-	Libraries      []LibraryRule    `json:"libraries,omitempty"`
-	Calls          []CallRule       `json:"calls,omitempty"`
-	Fields         []FieldRule      `json:"fields,omitempty"`
-	UnusedExports  []UnusedExports  `json:"unusedExports,omitempty"`
-	InterfacesOnly []InterfacesOnly `json:"interfacesOnly,omitempty"`
+	StrictLayers  bool            `json:"strictLayers,omitempty"`
+	LayerAccess   []LayerAccess   `json:"layerAccess,omitempty"`
+	Onion         Onion           `json:"onion,omitzero"`
+	Slices        []Slices        `json:"slices,omitempty"`
+	Dependents    []Dependents    `json:"dependents,omitempty"`
+	Libraries     []LibraryRule   `json:"libraries,omitempty"`
+	Calls         []CallRule      `json:"calls,omitempty"`
+	Fields        []FieldRule     `json:"fields,omitempty"`
+	UnusedExports []UnusedExports `json:"unusedExports,omitempty"`
+	// WriteOnlyFields report the fields the build writes but never reads.
+	WriteOnlyFields []WriteOnlyFields `json:"writeOnlyFields,omitempty"`
+	InterfacesOnly  []InterfacesOnly  `json:"interfacesOnly,omitempty"`
 	// CoChange rules name files that must change together; they check
 	// only a change set, as check --new-from-rev gives one.
 	CoChange []CoChangeRule `json:"coChange,omitempty"`
@@ -272,12 +274,23 @@ type FieldRule struct {
 	Only   bool     `json:"only,omitempty"`
 }
 
-// UnusedExports reports each exported package-level type, function and
-// constant of the packages matching Packages that no other package under
+// UnusedExports reports each exported package-level type, function,
+// constant and variable of the packages matching Packages that no other package under
 // analysis uses, nor an external test: API that could be unexported, which
 // inflates the visibility metrics (IMPROVEMENTS.md §9.2). A method is never
 // reported, since an interface may need it, nor anything in package main.
 type UnusedExports struct {
+	RuleOptions
+	Packages []string `json:"packages"`
+}
+
+// WriteOnlyFields reports each field of a type in the packages matching
+// Packages that the build writes but never reads: state nothing consults,
+// which can go with its writes (IMPROVEMENTS.md §12.3). An exported field of
+// a type whose tags give wire names is left out, since an encoder reads it
+// by reflection, and so is a field embedding an in-scope type, read through
+// what it promotes; a read in a test alone is no read.
+type WriteOnlyFields struct {
 	RuleOptions
 	Packages []string `json:"packages"`
 }
@@ -398,6 +411,8 @@ func (f *Fitness) Rules() []DeclaredRule {
 	add("fields", optionsOf(f.Fields, func(r FieldRule) RuleOptions { return r.RuleOptions }))
 	add("unusedExports",
 		optionsOf(f.UnusedExports, func(r UnusedExports) RuleOptions { return r.RuleOptions }))
+	add("writeOnlyFields",
+		optionsOf(f.WriteOnlyFields, func(r WriteOnlyFields) RuleOptions { return r.RuleOptions }))
 	add(
 		"interfacesOnly",
 		optionsOf(f.InterfacesOnly, func(r InterfacesOnly) RuleOptions { return r.RuleOptions }),
@@ -504,6 +519,7 @@ func (f *Fitness) validateSelectors(names declaredNames, invalid invalidFunc) er
 		problemsOf(f.Calls),
 		problemsOf(f.Fields),
 		problemsOf(f.UnusedExports),
+		problemsOf(f.WriteOnlyFields),
 		problemsOf(f.InterfacesOnly),
 		problemsOf(f.CoChange),
 		problemsOf(f.Boundaries),
@@ -582,6 +598,14 @@ func (c *CallRule) problem() ruleProblem {
 func (r *UnusedExports) problem() ruleProblem {
 	if len(r.Packages) == 0 {
 		return incomplete("fitness unusedExports rule %q names no packages", r.Name)
+	}
+	return ruleProblem{}
+}
+
+// problem says what makes the rule unusable, if anything.
+func (r *WriteOnlyFields) problem() ruleProblem {
+	if len(r.Packages) == 0 {
+		return incomplete("fitness writeOnlyFields rule %q names no packages", r.Name)
 	}
 	return ruleProblem{}
 }

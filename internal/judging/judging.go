@@ -20,10 +20,10 @@ import (
 
 // PromptVersion is turned by hand when the prompt template changes, so a
 // cached reply to the old template is not reused.
-const PromptVersion = 2
+const PromptVersion = 3
 
 // manifestVersion is the only manifest format this build reads.
-const manifestVersion = 1
+const manifestVersion = 2
 
 // The kinds of item.
 const (
@@ -61,12 +61,15 @@ type Config struct {
 }
 
 // Item is one prompt: a question of one kind, for one configuration and
-// sample. Sample 1 shows the exhibits in reverse order, so an answer that
-// depends on the order shows as a split.
+// sample. Sample 1 shows the exhibits in reverse order, and a pair slot's
+// sides swapped, so an answer that depends on the order shows as a split.
 type Item struct {
 	// Key names the prompt and reply files; it hashes the slot's evidence
 	// hash, the prompt version, the configuration and the sample.
-	Key          string `json:"key"`
+	Key string `json:"key"`
+	// Criterion is the ID of the slot asked, which View.ID shows with a
+	// pair's sides swapped in sample 1.
+	Criterion    string `json:"criterion"`
 	Kind         Kind   `json:"kind"`
 	Family       string `json:"family"`
 	Config       string `json:"config"`
@@ -80,6 +83,12 @@ type Item struct {
 	// Coverage is what an adversary item shows of the judges: what they
 	// examined, and what they could not; never their answers.
 	Coverage *Coverage `json:"coverage,omitempty"`
+	// Round counts how often the question was asked again after a rejected
+	// reply: Retries is that earlier item's key, and Defects what the
+	// parser found in its reply, which the prompt shows.
+	Round   int      `json:"round,omitempty"`
+	Retries string   `json:"retries,omitempty"`
+	Defects []string `json:"defects,omitempty"`
 }
 
 // Coverage is the judges' examined and unexamined lists for one slot,

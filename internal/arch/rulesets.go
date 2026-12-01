@@ -24,17 +24,18 @@ type RuleSet struct {
 // RuleSetFitness are the fitness rules a rule set may hold: those that stand
 // on their own patterns.
 type RuleSetFitness struct {
-	Slices         []Slices         `json:"slices,omitempty"`
-	Dependents     []Dependents     `json:"dependents,omitempty"`
-	Libraries      []LibraryRule    `json:"libraries,omitempty"`
-	Calls          []CallRule       `json:"calls,omitempty"`
-	Fields         []FieldRule      `json:"fields,omitempty"`
-	UnusedExports  []UnusedExports  `json:"unusedExports,omitempty"`
-	InterfacesOnly []InterfacesOnly `json:"interfacesOnly,omitempty"`
-	CoChange       []CoChangeRule   `json:"coChange,omitempty"`
-	Boundaries     []BoundaryRule   `json:"boundaries,omitempty"`
-	FanOut         []FanOutRule     `json:"fanOut,omitempty"`
-	Expects        []ExpectRule     `json:"expects,omitempty"`
+	Slices          []Slices          `json:"slices,omitempty"`
+	Dependents      []Dependents      `json:"dependents,omitempty"`
+	Libraries       []LibraryRule     `json:"libraries,omitempty"`
+	Calls           []CallRule        `json:"calls,omitempty"`
+	Fields          []FieldRule       `json:"fields,omitempty"`
+	UnusedExports   []UnusedExports   `json:"unusedExports,omitempty"`
+	WriteOnlyFields []WriteOnlyFields `json:"writeOnlyFields,omitempty"`
+	InterfacesOnly  []InterfacesOnly  `json:"interfacesOnly,omitempty"`
+	CoChange        []CoChangeRule    `json:"coChange,omitempty"`
+	Boundaries      []BoundaryRule    `json:"boundaries,omitempty"`
+	FanOut          []FanOutRule      `json:"fanOut,omitempty"`
+	Expects         []ExpectRule      `json:"expects,omitempty"`
 }
 
 // DecodeRuleSet reads a rule set file. An unknown field, such as a layer
@@ -102,6 +103,7 @@ func fitnessWith(f *Fitness, set *RuleSetFitness) Fitness {
 	out.Calls = slices.Concat(f.Calls, set.Calls)
 	out.Fields = slices.Concat(f.Fields, set.Fields)
 	out.UnusedExports = slices.Concat(f.UnusedExports, set.UnusedExports)
+	out.WriteOnlyFields = slices.Concat(f.WriteOnlyFields, set.WriteOnlyFields)
 	out.InterfacesOnly = slices.Concat(f.InterfacesOnly, set.InterfacesOnly)
 	out.CoChange = slices.Concat(f.CoChange, set.CoChange)
 	out.Boundaries = slices.Concat(f.Boundaries, set.Boundaries)

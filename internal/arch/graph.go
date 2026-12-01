@@ -170,6 +170,13 @@ func (g Graph) componentReach(c int, comp, compOf []int, reach []bitset) bitset 
 	return r
 }
 
+// withoutEdge returns g with the edge from one node to another removed, and
+// every node kept.
+func (g Graph) withoutEdge(from, to string) Graph {
+	edges := slices.DeleteFunc(g.Edges(), func(e Edge) bool { return e.From == from && e.To == to })
+	return NewGraph(g.nodes, edges)
+}
+
 // subgraph returns the graph induced by the given nodes.
 func (g Graph) subgraph(members []string) Graph {
 	in := make(map[string]bool, len(members))

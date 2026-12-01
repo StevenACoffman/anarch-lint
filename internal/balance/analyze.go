@@ -48,10 +48,13 @@ type Report struct {
 	Pairs      []Pair                `json:"pairs"`
 	Packages   []PackageBalance      `json:"packages"`
 	Subsystems []SubsystemVolatility `json:"subsystems"`
-	// CoChange lists the subsystems that change together, and Hotspots the
-	// packages that change often and are complex; both need a revision range.
-	CoChange []CoChange `json:"coChange"`
-	Hotspots []Hotspot  `json:"hotspots"`
+	// CoChange lists the subsystems that change together, SumOfCoupling
+	// ranks them by how much they change with the others, and Hotspots lists
+	// the packages that change often and are complex; all need a revision
+	// range.
+	CoChange      []CoChange      `json:"coChange"`
+	SumOfCoupling []SumOfCoupling `json:"sumOfCoupling"`
+	Hotspots      []Hotspot       `json:"hotspots"`
 	// Coverage lists the packages a coverage profile instruments, riskiest
 	// first; it needs --coverprofile.
 	Coverage []PackageCoverage `json:"coverage"`
@@ -342,11 +345,13 @@ func (s *subject) historyAndCoverage(r *Report) {
 		churn: s.in.Churn, p: s.p, g: &s.g, variant: s.m.Limits().ComplexityVariant,
 		maxHotspot: s.m.Balance.History.MaxHotspot,
 	}
-	r.CoChange = h.coChange()
+	counts := h.countCoChange()
+	r.CoChange = counts.pairs()
+	r.SumOfCoupling = counts.sumsOfCoupling()
 	hotspots := h.hotspots()
 	r.Findings = append(r.Findings, h.hotspotFindings(hotspots, s.severity())...)
 	r.Hotspots = listed(r, "hotspots", hotspots)
-	r.Candidates = append(r.Candidates, h.hiddenCouplings(r.CoChange)...)
+	r.Candidates = append(r.Candidates, h.hiddenCouplings(r.CoChange, counts.commits)...)
 	r.Candidates = append(r.Candidates, h.hotspotPatterns()...)
 	coverage := coverageOf(s.in.Coverage, s.p, r.Packages)
 	r.Candidates = append(r.Candidates, untestedDependencies(coverage)...)

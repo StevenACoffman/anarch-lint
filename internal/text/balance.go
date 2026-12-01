@@ -142,8 +142,8 @@ func writeVolatility(w io.Writer, subs []balance.SubsystemVolatility) {
 	}
 }
 
-// writeTemporal lists the subsystems that change together and the hotspots,
-// which only a revision range gives.
+// writeTemporal lists the subsystems that change together, their sums of
+// coupling and the hotspots, which only a revision range gives.
 func writeTemporal(w io.Writer, r *balance.Report) {
 	if r.Inputs.Since == "" {
 		return
@@ -159,6 +159,15 @@ func writeTemporal(w io.Writer, r *balance.Report) {
 			arch.Plural(c.Shared, "commit"),
 			c.Score,
 		)
+	}
+	_, _ = fmt.Fprintf(
+		w,
+		"\nSUM OF COUPLING (%d; how much each subsystem changes with the others)\n",
+		len(r.SumOfCoupling),
+	)
+	for _, sc := range r.SumOfCoupling {
+		_, _ = fmt.Fprintf(w, "  %s\t%s\tsum %d\n",
+			sc.Subsystem, arch.Plural(sc.Commits, "commit"), sc.Sum)
 	}
 	_, _ = fmt.Fprintf(w, "\nHOTSPOTS (%d; commits × cyclomatic complexity)\n", len(r.Hotspots))
 	for _, h := range r.Hotspots {

@@ -293,3 +293,29 @@ func TestJudgementsKeepCoverage(t *testing.T) {
 	}
 	equals(t, in, out)
 }
+
+// Only a pair slot's ID has sides to swap; the swap names the same pair.
+func TestSwapSides(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		id, swapped string
+		ok          bool
+	}{
+		"pair": {
+			arch.PairCriterion("integration-pattern", "a", "b"),
+			"integration-pattern/b<-a",
+			true,
+		},
+		"family":     {"balance/0f3a", "", false},
+		"mmi":        {"1.1.5", "", false},
+		"no subject": {"->", "", false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			swapped, ok := arch.SwapSides(tc.id)
+			equals(t, tc.ok, ok)
+			equals(t, tc.swapped, swapped)
+		})
+	}
+}

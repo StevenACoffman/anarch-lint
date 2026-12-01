@@ -1,5 +1,5 @@
 // Package judge implements the "judge" CLI command and its subcommands emit,
-// admit and report.
+// retry, admit and report.
 package judge
 
 import (
@@ -58,13 +58,15 @@ func New(parent *root.Config) *Config {
 		"file of human-labelled questions, asked to measure the judges")
 	cfg.Command = &ff.Command{
 		Name:      "judge",
-		Usage:     "anarch-lint [FLAGS] judge emit|admit|report",
+		Usage:     "anarch-lint [FLAGS] judge emit|retry|admit|report",
 		ShortHelp: "ask judges the judgement slots, and admit their answers",
 		LongHelp: `Judge relays the judgement slots to judges anarch-lint does not run itself, such
 as LLM agents, and admits their answers (mmi-plan.md §9.4):
 
   emit    writes one prompt per pending or stale slot, judge configuration and
           sample, with canaries of known answer mixed in
+  retry   asks again each question whose reply the parser rejected, showing
+          the defects, at most twice; a reply still rejected then abstains
   admit   parses the replies strictly, refuses a configuration's answers in a
           family whose canaries it missed, tallies the rest, and records them
           in the judgements file as judges' events
@@ -77,6 +79,7 @@ human event. admit exits 4 when a configuration missed a canary.`,
 	}
 	parent.Command.Subcommands = append(parent.Command.Subcommands, cfg.Command)
 	newEmit(&cfg)
+	newRetry(&cfg)
 	newAdmit(&cfg)
 	newReport(&cfg)
 	return &cfg

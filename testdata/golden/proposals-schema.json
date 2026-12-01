@@ -631,6 +631,12 @@
             "$ref": "#/$defs/UnusedExports"
           },
           "type": "array"
+        },
+        "writeOnlyFields": {
+          "items": {
+            "$ref": "#/$defs/WriteOnlyFields"
+          },
+          "type": "array"
         }
       },
       "type": "object"
@@ -688,6 +694,55 @@
       "type": "object"
     },
     "UnusedExports": {
+      "additionalProperties": false,
+      "properties": {
+        "gate": {
+          "enum": [
+            "fail",
+            "warn",
+            "off"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "packages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "qualityAttribute": {
+          "enum": [
+            "functional_suitability",
+            "performance_efficiency",
+            "compatibility",
+            "usability",
+            "reliability",
+            "availability",
+            "security",
+            "maintainability",
+            "portability",
+            "scalability",
+            "compliance",
+            "safety"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "packages"
+      ],
+      "type": "object"
+    },
+    "WriteOnlyFields": {
       "additionalProperties": false,
       "properties": {
         "gate": {

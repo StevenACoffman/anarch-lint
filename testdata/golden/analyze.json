@@ -158,6 +158,7 @@
       ]
     }
   },
+  "cutPayoffs": [],
   "cohesion": [
     {
       "type": "example.com/fx/metrics.Counter",
@@ -319,7 +320,8 @@
         "subsystem": "support"
       }
     ],
-    "misplaced": []
+    "misplaced": [],
+    "omnipresent": []
   },
   "conformance": {
     "coverage": 100,
@@ -739,6 +741,11 @@
       "id": "communities",
       "text": "Communities are gonum's Louvain communities (resolution 1, a fixed seed) of the package graph taken as undirected, an edge weighing the imports either way, each split into its connected parts. A package of a subsystem with other packages is misplaced when another subsystem holds more of its community than its own. They are advice and never gate.",
       "source": "IMPROVEMENTS.md 9.3; codetospec internal/communities"
+    },
+    {
+      "id": "omnipresent",
+      "text": "A package is omnipresent when more than 3 times the mean number of packages import it (a supplier), or it imports more than that (a client), or both (central), and at least 3; a package importing nothing can be a supplier. It is advice and never gates.",
+      "source": "IMPROVEMENTS.md 11.1 (Bunch BunchEngine; arcade-agent concern.py)"
     },
     {
       "id": "static-binding",

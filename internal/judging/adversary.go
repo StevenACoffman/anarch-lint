@@ -82,7 +82,7 @@ func challenge(
 	for i := range answers {
 		a := &answers[i]
 		k := slices.IndexFunc(out, func(v arch.Verdict) bool {
-			return v.Criterion == a.item.View.ID && v.EvidenceHash == a.item.EvidenceHash
+			return v.Criterion == a.item.Criterion && v.EvidenceHash == a.item.EvidenceHash
 		})
 		if k < 0 {
 			continue
