@@ -14,7 +14,7 @@ require (
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/bufbuild/protocompile v0.14.1
 	github.com/fzipp/gocyclo v0.6.0
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/golangci/dupl v0.0.0-20260401084720-c99c5cf5c202
 	github.com/google/renameio/v2 v2.0.2
 	github.com/google/uuid v1.6.0
