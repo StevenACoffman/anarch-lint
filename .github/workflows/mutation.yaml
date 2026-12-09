@@ -29,7 +29,7 @@ jobs:
         persist-credentials: "false"
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
-        go-version: "1.27.4"
+        go-version: "1.27.5"
     - name: Mutate the lines this pull request changed
       # Scoped to changed lines: a whole-package run of internal/arch reruns the suite once
       # per mutant, which is minutes of CI for a result nobody reads on an unrelated change.
