@@ -23,7 +23,7 @@ require (
 	github.com/owenrumney/go-sarif/v3 v3.3.2
 	github.com/peterbourgon/ff/v4 v4.0.0-beta.1
 	github.com/uudashr/gocognit v1.3.0
-	github.com/vektah/gqlparser/v2 v2.5.64
+	github.com/vektah/gqlparser/v2 v2.5.65
 	github.com/xeipuuv/gojsonschema v1.2.0
 	golang.org/x/mod v0.43.0
 	golang.org/x/tools v0.53.0
@@ -43,7 +43,7 @@ require (
 	github.com/xeipuuv/gojsonpointer v0.0.0-20180127040702-4e3ac2762d5f // indirect
 	github.com/xeipuuv/gojsonreference v0.0.0-20180127040603-bd5ef7bd5415 // indirect
 	go.yaml.in/yaml/v2 v2.4.2 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/exp v0.0.0-20260820142414-ca536658362e // indirect
 	golang.org/x/sync v0.25.0 // indirect
