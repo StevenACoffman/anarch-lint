@@ -27,7 +27,7 @@ require (
 	github.com/xeipuuv/gojsonschema v1.2.0
 	golang.org/x/mod v0.43.0
 	golang.org/x/tools v0.53.0
-	gonum.org/v1/gonum v0.17.0
+	gonum.org/v1/gonum v0.18.0
 	google.golang.org/protobuf v1.36.12
 	pgregory.net/rapid v1.3.0
 	sigs.k8s.io/yaml v1.6.0
